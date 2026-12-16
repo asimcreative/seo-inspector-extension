@@ -635,13 +635,166 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Checklist                                                           */
+  /* ------------------------------------------------------------------ */
+
+  function plural(n, word) {
+    return n + ' ' + word + (n === 1 ? '' : 's');
+  }
+
+  /**
+   * Turns the findings into a transparent checklist. Each check is pass,
+   * warn or fail; "info" checks are shown but not counted. The summary is
+   * simply how many counted checks passed - not a ranking prediction.
+   */
+  function buildChecks(report) {
+    var m = report.meta;
+    var checks = [];
+    function add(id, section, label, status, detail) {
+      checks.push({ id: id, section: section, label: label, status: status, detail: detail });
+    }
+
+    // Title
+    if (!m.title.present) add('title', 'meta', 'Title tag', 'fail', 'No title, or the title is empty');
+    else if (m.title.count > 1) add('title', 'meta', 'Title tag', 'warn', m.title.count + ' title tags; only the first is used');
+    else add('title', 'meta', 'Title tag', 'pass', 'Present');
+    if (m.title.present) {
+      var tl = m.title.length;
+      var tStatus = tl < LIMITS.titleMin || tl > LIMITS.titleMax ? 'warn' : 'pass';
+      var tDetail = tl + ' characters (aim for ' + LIMITS.titleMin + '-' + LIMITS.titleMax + ')';
+      if (tStatus === 'pass' && m.title.pixels > LIMITS.titlePixelMax) {
+        tStatus = 'warn';
+        tDetail += ', about ' + m.title.pixels + 'px wide so it may be cut off';
+      }
+      add('title-length', 'meta', 'Title length', tStatus, tDetail);
+    }
+
+    // Description
+    if (!m.description.present) add('description', 'meta', 'Meta description', 'fail', 'Missing or empty');
+    else if (m.description.count > 1) {
+      add('description', 'meta', 'Meta description', 'warn', m.description.count + ' description tags; only one is used');
+    } else add('description', 'meta', 'Meta description', 'pass', 'Present');
+    if (m.description.present) {
+      var dl = m.description.length;
+      add(
+        'description-length',
+        'meta',
+        'Description length',
+        dl < LIMITS.descriptionMin || dl > LIMITS.descriptionMax ? 'warn' : 'pass',
+        dl + ' characters (aim for ' + LIMITS.descriptionMin + '-' + LIMITS.descriptionMax + ')'
+      );
+    }
+
+    // Canonical
+    var c = m.canonical;
+    if (!c.present) add('canonical', 'meta', 'Canonical URL', 'warn', 'No canonical link');
+    else if (c.count > 1) add('canonical', 'meta', 'Canonical URL', 'fail', c.count + ' canonical links conflict');
+    else if (c.inBody) add('canonical', 'meta', 'Canonical URL', 'warn', 'Canonical link is in <body>; search engines expect it in <head>');
+    else if (!c.absolute) add('canonical', 'meta', 'Canonical URL', 'warn', 'Relative URL; use an absolute URL');
+    else if (c.match === 'different') add('canonical', 'meta', 'Canonical URL', 'info', 'Points to another URL - fine if intentional');
+    else if (c.match === 'trailing-slash') add('canonical', 'meta', 'Canonical URL', 'info', 'Differs from this URL by a trailing slash');
+    else add('canonical', 'meta', 'Canonical URL', 'pass', 'Absolute and matches this URL');
+
+    // Robots
+    if (m.robots.noindex) add('indexable', 'meta', 'Indexable', 'fail', 'robots meta contains noindex');
+    else add('indexable', 'meta', 'Indexable', 'pass', m.robots.tags.length ? 'No noindex directive' : 'No robots meta (defaults to index, follow)');
+    if (m.robots.nofollow) add('follow', 'meta', 'Links followed', 'warn', 'robots meta contains nofollow');
+
+    // Viewport, lang, charset
+    if (!m.viewport.present) add('viewport', 'meta', 'Mobile viewport', 'fail', 'No viewport meta tag');
+    else if (m.viewport.issues.length) add('viewport', 'meta', 'Mobile viewport', 'warn', m.viewport.issues.join('; '));
+    else add('viewport', 'meta', 'Mobile viewport', 'pass', m.viewport.content);
+
+    if (!m.lang.present) add('lang', 'meta', 'Language (html lang)', 'fail', 'No lang attribute on <html>');
+    else if (!m.lang.valid) add('lang', 'meta', 'Language (html lang)', 'warn', '"' + m.lang.value + '" is not a valid language code');
+    else add('lang', 'meta', 'Language (html lang)', 'pass', m.lang.value);
+
+    if (m.charset.present) add('charset', 'meta', 'Character set', 'pass', m.charset.declared);
+    else add('charset', 'meta', 'Character set', 'warn', 'Not declared in HTML (browser used ' + (m.charset.effective || 'unknown') + ')');
+
+    // Headings
+    var h = report.headings;
+    if (h.counts.h1 === 0) add('h1', 'headings', 'One H1 heading', 'fail', 'No H1');
+    else if (h.counts.h1 > 1) add('h1', 'headings', 'One H1 heading', 'warn', h.counts.h1 + ' H1 headings');
+    else add('h1', 'headings', 'One H1 heading', 'pass', h.h1[0] || '(empty)');
+    var skips = h.warnings.filter(function (w) {
+      return w.type === 'skipped-level';
+    }).length;
+    if (h.total) {
+      add('heading-order', 'headings', 'Heading levels in order', skips ? 'warn' : 'pass', skips ? plural(skips, 'skipped level') : 'No skipped levels');
+    }
+
+    // Images
+    var img = report.images;
+    if (img.total) {
+      add(
+        'img-alt',
+        'images',
+        'Images have alt attributes',
+        img.missingAltCount ? 'fail' : 'pass',
+        img.missingAltCount ? img.missingAltCount + ' of ' + img.total + ' missing alt' : 'All ' + plural(img.total, 'image') + ' have alt'
+      );
+    } else add('img-alt', 'images', 'Images have alt attributes', 'info', 'No images on the page');
+
+    // Links
+    var l = report.links;
+    if (l.total) {
+      add(
+        'link-text',
+        'links',
+        'Links have accessible text',
+        l.emptyCount ? 'warn' : 'pass',
+        l.emptyCount ? plural(l.emptyCount, 'link') + ' without text' : 'All ' + plural(l.total, 'link') + ' have text'
+      );
+    }
+
+    // Social
+    var s = report.social;
+    var ogMissing = s.issues
+      .filter(function (i) {
+        return i.level === 'warn' && i.key.indexOf('og:') === 0 && /^Missing/.test(i.message);
+      })
+      .map(function (i) {
+        return i.key;
+      });
+    add('open-graph', 'social', 'Open Graph tags', ogMissing.length ? 'warn' : 'pass', ogMissing.length ? 'Missing ' + ogMissing.join(', ') : 'title, type, image and url present');
+    add('twitter-card', 'social', 'Twitter card', s.twitterCard ? 'pass' : 'warn', s.twitterCard || 'No twitter:card');
+
+    // Structured data
+    var sd = report.structuredData;
+    if (!sd.count) add('json-ld', 'schema', 'Structured data (JSON-LD)', 'info', 'None found (optional)');
+    else if (sd.validCount < sd.count) {
+      add('json-ld', 'schema', 'Structured data (JSON-LD)', 'fail', plural(sd.count - sd.validCount, 'block') + ' failed to parse');
+    } else add('json-ld', 'schema', 'Structured data (JSON-LD)', 'pass', sd.types.join(', ') || plural(sd.count, 'block'));
+
+    var counted = checks.filter(function (ch) {
+      return ch.status !== 'info';
+    });
+    return {
+      checks: checks,
+      summary: {
+        passed: counted.filter(function (ch) {
+          return ch.status === 'pass';
+        }).length,
+        total: counted.length,
+        warnings: counted.filter(function (ch) {
+          return ch.status === 'warn';
+        }).length,
+        failures: counted.filter(function (ch) {
+          return ch.status === 'fail';
+        }).length
+      }
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Entry point                                                         */
   /* ------------------------------------------------------------------ */
 
   function audit(doc, options) {
     var opts = options || {};
     var url = opts.url || doc.URL;
-    return {
+    var report = {
       url: url,
       meta: auditMeta(doc, url),
       headings: auditHeadings(doc),
@@ -650,6 +803,10 @@
       social: auditSocial(doc),
       structuredData: auditStructuredData(doc)
     };
+    var result = buildChecks(report);
+    report.checks = result.checks;
+    report.summary = result.summary;
+    return report;
   }
 
   var api = {
@@ -662,6 +819,7 @@
     auditLinks: auditLinks,
     auditSocial: auditSocial,
     auditStructuredData: auditStructuredData,
+    buildChecks: buildChecks,
     estimateTitlePixels: estimateTitlePixels
   };
 
