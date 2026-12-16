@@ -130,17 +130,25 @@ async function main() {
       const tab = tabs.find((t) => t.url && t.url.startsWith(url));
       return tab ? tab.id : null;
     }, base);
-    await helper.close();
     assert.ok(Number.isInteger(tabId), 'fixture tab id');
-
     step(`fixture tab id: ${tabId}`);
-    const popup = await context.newPage();
+
+    // Open the report in its own window, like the real popup floats over the
+    // page, so the audited tab stays the visible, active tab of its window.
+    // (A background tab's renderer can be paused, which stalls injection.)
+    const popupUrl = `chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`;
+    const [popup] = await Promise.all([
+      context.waitForEvent('page'),
+      helper.evaluate((url) => chrome.windows.create({ url, width: 460, height: 820 }), popupUrl)
+    ]);
+    await helper.close();
+    await page.bringToFront();
     popup.on('pageerror', (err) => console.error('popup error:', err.message));
     popup.on('console', (msg) => {
       if (msg.type() === 'error') console.error('popup console:', msg.text());
     });
+    await popup.waitForLoadState();
     await popup.setViewportSize({ width: 440, height: 760 });
-    await popup.goto(`chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`);
     await popup.waitForSelector('#summary:not([hidden]), .status.error', { timeout: 30000 });
     assert.equal(await popup.locator('.status.error').count(), 0, 'no error: ' + (await popup.textContent('#status')));
 
