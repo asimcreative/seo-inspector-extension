@@ -57,6 +57,19 @@ test('canonical pointing elsewhere is informational, not a failure', () => {
   assert.equal(byId(report).canonical.status, 'info');
 });
 
+test('duplicate canonicals: identical is a warning, conflicting is a failure', () => {
+  const head = (a, b) => `<html lang="en"><head><link rel="canonical" href="${a}"><link rel="canonical" href="${b}"></head><body></body></html>`;
+  assert.equal(byId(run(head('https://example.com/page', '/page'))).canonical.status, 'warn');
+  assert.equal(byId(run(head('https://example.com/page', '/other'))).canonical.status, 'fail');
+});
+
+test('canonical pointing at the www / non-www twin is a warning that names the target', () => {
+  const html = '<html lang="en"><head><link rel="canonical" href="https://example.com"></head><body></body></html>';
+  const check = byId(run(html, 'https://www.example.com/')).canonical;
+  assert.equal(check.status, 'warn');
+  assert.equal(check.detail, 'Points to https://example.com/ - the non-www version of this URL');
+});
+
 test('long but character-valid titles are flagged by pixel width', () => {
   const title = 'WWWWWWWWWW WWWWWWWWWW WWWWWWWWWW WWWWWWWWWW';
   const report = run(`<html lang="en"><head><title>${title}</title></head><body></body></html>`);

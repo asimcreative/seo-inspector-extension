@@ -56,12 +56,18 @@ test('canonical: relative href, trailing slash, other URL, hash ignored', () => 
   assert.equal(slash.match, 'trailing-slash');
   const other = run(page({ head: '<link rel="canonical" href="https://example.com/">' })).meta.canonical;
   assert.equal(other.match, 'different');
+  const www = run(page({ head: '<link rel="canonical" href="https://example.com">' }), 'https://www.example.com/').meta.canonical;
+  assert.equal(www.match, 'www');
 });
 
 test('canonical: missing, multiple, rel token list, body placement', () => {
   assert.equal(run(page()).meta.canonical.present, false);
   const multi = run(page({ head: '<link rel="canonical" href="/a"><link rel="Canonical" href="/b">' })).meta.canonical;
   assert.equal(multi.count, 2);
+  assert.equal(multi.distinct, 2);
+  const same = run(page({ head: '<link rel="canonical" href="/a"><link rel="canonical" href="https://example.com/a">' })).meta.canonical;
+  assert.equal(same.count, 2);
+  assert.equal(same.distinct, 1);
   const body = run(page({ body: '<link rel="preload canonical" href="https://example.com/page">' })).meta.canonical;
   assert.equal(body.present, true);
   assert.equal(body.inBody, true);

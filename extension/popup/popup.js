@@ -325,7 +325,9 @@
         ? 'Matches this URL'
         : m.canonical.match === 'trailing-slash'
           ? 'Differs from this URL by a trailing slash'
-          : 'Points to a different URL';
+          : m.canonical.match === 'www'
+            ? 'Points to the ' + (/^https?:\/\/www\./i.test(m.canonical.href) ? 'www' : 'non-www') + ' version of this URL'
+            : 'Points to a different URL';
 
     append(panel, [
       sectionTitle('Checklist', h('span', { class: 'muted', text: report.summary.passed + '/' + report.summary.total })),

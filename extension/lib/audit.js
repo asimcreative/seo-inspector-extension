@@ -125,10 +125,17 @@
       var b = stripHash(pageUrl);
       if (a === b) match = 'exact';
       else if (a.replace(/\/+$/, '') === b.replace(/\/+$/, '')) match = 'trailing-slash';
+      else if (a.replace(/^(https?:\/\/)www\./i, '$1') === b.replace(/^(https?:\/\/)www\./i, '$1')) match = 'www';
     }
+    var distinct = [];
+    els.forEach(function (link) {
+      var u = resolveUrl(clean(link.getAttribute('href')), doc.baseURI || pageUrl) || '';
+      if (distinct.indexOf(u) === -1) distinct.push(u);
+    });
     return {
       present: Boolean(raw),
       count: els.length,
+      distinct: distinct.length,
       raw: raw,
       href: href,
       absolute: /^https?:\/\//i.test(raw),
@@ -688,10 +695,12 @@
     // Canonical
     var c = m.canonical;
     if (!c.present) add('canonical', 'meta', 'Canonical URL', 'warn', 'No canonical link');
-    else if (c.count > 1) add('canonical', 'meta', 'Canonical URL', 'fail', c.count + ' canonical links conflict');
+    else if (c.count > 1 && c.distinct > 1) add('canonical', 'meta', 'Canonical URL', 'fail', c.count + ' canonical links point to different URLs');
+    else if (c.count > 1) add('canonical', 'meta', 'Canonical URL', 'warn', c.count + ' identical canonical links; keep one');
     else if (c.inBody) add('canonical', 'meta', 'Canonical URL', 'warn', 'Canonical link is in <body>; search engines expect it in <head>');
     else if (!c.absolute) add('canonical', 'meta', 'Canonical URL', 'warn', 'Relative URL; use an absolute URL');
-    else if (c.match === 'different') add('canonical', 'meta', 'Canonical URL', 'info', 'Points to another URL - fine if intentional');
+    else if (c.match === 'www') add('canonical', 'meta', 'Canonical URL', 'warn', 'Points to ' + c.href + ' - the ' + (/^https?:\/\/www\./i.test(c.href) ? 'www' : 'non-www') + ' version of this URL');
+    else if (c.match === 'different') add('canonical', 'meta', 'Canonical URL', 'info', 'Points to ' + c.href + ' - fine if intentional');
     else if (c.match === 'trailing-slash') add('canonical', 'meta', 'Canonical URL', 'info', 'Differs from this URL by a trailing slash');
     else add('canonical', 'meta', 'Canonical URL', 'pass', 'Absolute and matches this URL');
 
