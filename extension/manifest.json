@@ -3,7 +3,7 @@
   "name": "SEO Inspector",
   "short_name": "SEO Inspector",
   "version": "1.0.0",
-  "description": "One-click on-page SEO audit: titles, meta tags, headings, image alt text, links, Open Graph and JSON-LD. Runs locally, sends nothing.",
+  "description": "One-click on-page SEO audit: meta tags, headings, image alt text, links, Open Graph and JSON-LD. Runs locally, sends nothing.",
   "author": "Muhammad Asim Saleem",
   "homepage_url": "https://github.com/asimcreative/seo-inspector-extension",
   "minimum_chrome_version": "102",
