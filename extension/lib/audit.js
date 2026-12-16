@@ -331,6 +331,143 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Images                                                              */
+  /* ------------------------------------------------------------------ */
+
+  var LAZY_SRC_ATTRS = ['data-src', 'data-lazy-src', 'data-original', 'data-srcset'];
+
+  function imageSource(img, base) {
+    var src = img.currentSrc || img.getAttribute('src') || '';
+    if (!src || /^data:image\/gif;base64,R0lGOD/i.test(src)) {
+      // Placeholder pixel: prefer the real source a lazy-loader will swap in.
+      for (var i = 0; i < LAZY_SRC_ATTRS.length; i++) {
+        var v = img.getAttribute(LAZY_SRC_ATTRS[i]);
+        if (v) {
+          src = v.split(/\s+/)[0];
+          break;
+        }
+      }
+    }
+    if (!src) return '';
+    if (/^data:/i.test(src)) return src.length <= 20000 ? src : '';
+    return resolveUrl(src, base) || '';
+  }
+
+  function auditImages(doc) {
+    var base = doc.baseURI;
+    var imgs = toArray(doc.querySelectorAll('img'));
+    var missing = [];
+    var empty = [];
+    var lazyNative = 0;
+    var lazyScript = 0;
+    var noDimensions = 0;
+
+    imgs.forEach(function (img, index) {
+      var src = imageSource(img, base);
+      var decorative =
+        /^(presentation|none)$/i.test(clean(img.getAttribute('role'))) || img.getAttribute('aria-hidden') === 'true';
+      if (clean(img.getAttribute('loading')).toLowerCase() === 'lazy') lazyNative += 1;
+      else if (
+        LAZY_SRC_ATTRS.some(function (a) {
+          return img.hasAttribute(a);
+        })
+      ) {
+        lazyScript += 1;
+      }
+      if (!img.hasAttribute('width') || !img.hasAttribute('height')) noDimensions += 1;
+
+      if (!img.hasAttribute('alt')) {
+        missing.push({ index: index, src: src, decorative: decorative });
+      } else if (!clean(img.getAttribute('alt'))) {
+        empty.push({ index: index, src: src, decorative: decorative });
+      }
+    });
+
+    return {
+      total: imgs.length,
+      withAlt: imgs.length - missing.length - empty.length,
+      missingAltCount: missing.length,
+      emptyAltCount: empty.length,
+      missingAlt: missing.slice(0, LIMITS.listMax),
+      emptyAlt: empty.slice(0, LIMITS.listMax),
+      lazyNative: lazyNative,
+      lazyScript: lazyScript,
+      noDimensions: noDimensions
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Links                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function siteHost(hostname) {
+    return String(hostname || '')
+      .toLowerCase()
+      .replace(/^www\./, '');
+  }
+
+  function auditLinks(doc, pageUrl) {
+    var base = doc.baseURI || pageUrl;
+    var pageHost = '';
+    try {
+      pageHost = siteHost(new URL(pageUrl).hostname);
+    } catch (e) {
+      /* opaque page URL: every http(s) link counts as external */
+    }
+
+    var result = {
+      total: 0,
+      internal: 0,
+      external: 0,
+      samepage: 0,
+      other: 0,
+      nofollow: 0,
+      sponsored: 0,
+      ugc: 0,
+      emptyCount: 0,
+      empty: [],
+      externalDomains: []
+    };
+    var domains = {};
+
+    toArray(doc.querySelectorAll('a[href]')).forEach(function (a, index) {
+      result.total += 1;
+      var raw = clean(a.getAttribute('href'));
+      var rel = relTokens(a);
+      if (rel.indexOf('nofollow') !== -1) result.nofollow += 1;
+      if (rel.indexOf('sponsored') !== -1) result.sponsored += 1;
+      if (rel.indexOf('ugc') !== -1) result.ugc += 1;
+
+      var href = resolveUrl(raw, base);
+      // samepage: "#section" jumps; other: mailto:, tel:, javascript: etc.
+      var kind = 'other';
+      if (raw === '' || raw.charAt(0) === '#') {
+        kind = 'samepage';
+      } else if (href && /^https?:$/i.test(new URL(href).protocol)) {
+        var host = siteHost(new URL(href).hostname);
+        kind = host === pageHost ? 'internal' : 'external';
+        if (kind === 'external') domains[host] = (domains[host] || 0) + 1;
+      }
+      result[kind] += 1;
+
+      if (!accessibleText(a)) {
+        result.emptyCount += 1;
+        if (result.empty.length < LIMITS.listMax) result.empty.push({ index: index, href: href || raw });
+      }
+    });
+
+    result.externalDomains = Object.keys(domains)
+      .map(function (d) {
+        return { domain: d, count: domains[d] };
+      })
+      .sort(function (x, y) {
+        return y.count - x.count || (x.domain < y.domain ? -1 : 1);
+      })
+      .slice(0, 15);
+    return result;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Entry point                                                         */
   /* ------------------------------------------------------------------ */
 
@@ -340,7 +477,9 @@
     return {
       url: url,
       meta: auditMeta(doc, url),
-      headings: auditHeadings(doc)
+      headings: auditHeadings(doc),
+      images: auditImages(doc),
+      links: auditLinks(doc, url)
     };
   }
 
@@ -350,6 +489,8 @@
     auditMeta: auditMeta,
     auditHeadings: auditHeadings,
     accessibleText: accessibleText,
+    auditImages: auditImages,
+    auditLinks: auditLinks,
     estimateTitlePixels: estimateTitlePixels
   };
 
