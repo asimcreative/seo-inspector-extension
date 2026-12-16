@@ -1,0 +1,42 @@
+{
+  "name": "seo-inspector-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chrome extension that runs a one-click on-page SEO audit of the current tab: meta tags, headings, images, links, social tags and structured data.",
+  "keywords": [
+    "chrome-extension",
+    "manifest-v3",
+    "seo",
+    "seo-audit",
+    "open-graph",
+    "json-ld",
+    "web-development"
+  ],
+  "homepage": "https://github.com/asimcreative/seo-inspector-extension#readme",
+  "bugs": {
+    "url": "https://github.com/asimcreative/seo-inspector-extension/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asimcreative/seo-inspector-extension.git"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Muhammad Asim Saleem",
+    "url": "https://www.asimsaleem.dev"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "zip": "node scripts/zip.js",
+    "icons": "node scripts/build-icons.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "playwright": "^1.66.0",
+    "sharp": "^0.35.6"
+  }
+}
