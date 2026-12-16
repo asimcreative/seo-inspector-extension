@@ -11,12 +11,12 @@ const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name)
 
 test('markdown report has every section and the checks-passed line', () => {
   const report = run(fixture('good.html'));
-  const text = toMarkdown(report, { generatedAt: '2026-12-16 10:00' });
+  const text = toMarkdown(report, { createdAt: '2026-12-16 10:00' });
   for (const heading of ['# SEO report:', '## Checklist', '## Meta tags', '## Headings (4)', '## Images (1)', '## Links (2)', '## Social tags', '## Structured data']) {
     assert.ok(text.includes(heading), `missing ${heading}`);
   }
   assert.match(text, /\*\*Checks passed: 16\/16\*\*/);
-  assert.match(text, /Generated 2026-12-16 10:00 with SEO Inspector\./);
+  assert.match(text, /Created 2026-12-16 10:00 with SEO Inspector\./);
   assert.match(text, /\| PASS \| Title tag \| Present \|/);
   assert.match(text, /^- H1: Handmade leather wallets$/m);
   assert.match(text, /^ {2}- H2: Card holders$/m);
@@ -42,7 +42,7 @@ test('markdown escaping keeps tables intact', () => {
 
 test('JSON export wraps the report with tool metadata and parses back', () => {
   const report = run(fixture('good.html'));
-  const text = toJSON(report, { version: '1.0.0', generatedAt: '2026-12-16T10:00:00.000Z' });
+  const text = toJSON(report, { version: '1.0.0', createdAt: '2026-12-16T10:00:00.000Z' });
   const parsed = JSON.parse(text);
   assert.equal(parsed.tool, 'SEO Inspector');
   assert.equal(parsed.version, '1.0.0');

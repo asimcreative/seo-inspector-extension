@@ -38,7 +38,7 @@
 
     lines.push('# SEO report: ' + md(report.url));
     lines.push('');
-    if (opts.generatedAt) lines.push('Generated ' + opts.generatedAt + ' with SEO Inspector.');
+    if (opts.createdAt) lines.push('Created ' + opts.createdAt + ' with SEO Inspector.');
     lines.push('');
     lines.push('**Checks passed: ' + s.passed + '/' + s.total + '** (' + s.warnings + ' warnings, ' + s.failures + ' failures)');
     lines.push('');
@@ -145,7 +145,7 @@
     var out = {
       tool: 'SEO Inspector',
       version: opts.version || '',
-      generatedAt: opts.generatedAt || '',
+      createdAt: opts.createdAt || '',
       report: report
     };
     return JSON.stringify(out, null, 2) + '\n';

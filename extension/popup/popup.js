@@ -7,7 +7,7 @@
   var THEME_KEY = 'seo-inspector-theme';
   var THUMBS_KEY = 'seo-inspector-thumbnails';
 
-  var state = { tab: null, report: null, generatedAt: null, highlight: null, cssInserted: false };
+  var state = { tab: null, report: null, createdAt: null, highlight: null, cssInserted: false };
   var $ = function (id) {
     return document.getElementById(id);
   };
@@ -224,7 +224,7 @@
       })
       .then(function (report) {
         state.report = report;
-        state.generatedAt = new Date();
+        state.createdAt = new Date();
         if (report.url) {
           try {
             $('page-host').textContent = new URL(report.url).host || report.url;
@@ -831,7 +831,7 @@
 
   function copyMarkdown() {
     if (!state.report) return;
-    var text = globalThis.SeoInspector.toMarkdown(state.report, { generatedAt: stamp(state.generatedAt) });
+    var text = globalThis.SeoInspector.toMarkdown(state.report, { createdAt: stamp(state.createdAt) });
     copyText(text).then(
       function () {
         toast('Markdown report copied');
@@ -847,10 +847,10 @@
     var lib = globalThis.SeoInspector;
     var text = lib.toJSON(state.report, {
       version: chrome.runtime.getManifest().version,
-      generatedAt: state.generatedAt.toISOString()
+      createdAt: state.createdAt.toISOString()
     });
     var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    var a = h('a', { href: url, download: lib.fileName(state.report.url, 'json', state.generatedAt) });
+    var a = h('a', { href: url, download: lib.fileName(state.report.url, 'json', state.createdAt) });
     document.body.appendChild(a);
     a.click();
     a.remove();
