@@ -320,8 +320,9 @@ body.popout {
 /* Tabs */
 .tabs {
   display: flex;
-  gap: 2px;
-  padding: 0 10px;
+  justify-content: space-between;
+  gap: 0;
+  padding: 0 8px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
@@ -330,14 +331,14 @@ body.popout {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 8px 8px 9px;
+  gap: 4px;
+  padding: 8px 5px 9px;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -869,4 +870,12 @@ pre {
 }
 .foot a:hover {
   text-decoration: underline;
+}
+
+/* Toast messages reuse the status element */
+.toolbar.spaced {
+  margin-bottom: 6px;
+}
+.item .btn-sm {
+  flex: none;
 }

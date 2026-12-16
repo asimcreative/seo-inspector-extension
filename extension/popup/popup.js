@@ -7,7 +7,7 @@
   var THEME_KEY = 'seo-inspector-theme';
   var THUMBS_KEY = 'seo-inspector-thumbnails';
 
-  var state = { tab: null, report: null, generatedAt: null };
+  var state = { tab: null, report: null, generatedAt: null, highlight: null, cssInserted: false };
   var $ = function (id) {
     return document.getElementById(id);
   };
@@ -463,7 +463,19 @@
     }
   }
 
-  function imageItem(img, label) {
+  function locateButton(key, kind, targets, item, name) {
+    return h('button', {
+      class: 'btn-sm',
+      type: 'button',
+      text: 'Locate',
+      'aria-label': 'Locate ' + name + ' on the page',
+      onclick: function () {
+        highlight(key, kind, targets, item.index);
+      }
+    });
+  }
+
+  function imageItem(img, label, key, targets) {
     return h(
       'li',
       { class: 'item' },
@@ -473,7 +485,8 @@
         { class: 'item-body' },
         h('div', { class: 'item-title', text: fileLabel(img.src), title: img.src }),
         h('div', { class: 'item-sub', text: label + (img.decorative ? ' · marked decorative' : '') })
-      )
+      ),
+      locateButton(key, 'img', targets, img, fileLabel(img.src))
     );
   }
 
@@ -499,9 +512,15 @@
       h('p', { class: 'note', text: 'Lazy-loaded: ' + im.lazyNative + ' native (loading="lazy"), ' + im.lazyScript + ' via a script (data-src). Images without width and height can cause layout shift.' })
     ]);
 
-    append(panel, sectionTitle('Missing alt attribute (' + im.missingAltCount + ')'));
+    append(
+      panel,
+      sectionTitle(
+        'Missing alt attribute (' + im.missingAltCount + ')',
+        im.missingAlt.length ? highlightToggle('img-missing', 'img', im.missingAlt, 'Highlight on page') : null
+      )
+    );
     if (im.missingAlt.length) {
-      append(panel, h('ul', { class: 'items' }, im.missingAlt.map(function (img) { return imageItem(img, 'No alt attribute'); })));
+      append(panel, h('ul', { class: 'items' }, im.missingAlt.map(function (img) { return imageItem(img, 'No alt attribute', 'img-missing', im.missingAlt); })));
       if (im.missingAltCount > im.missingAlt.length) {
         append(panel, h('p', { class: 'note', text: 'Showing the first ' + im.missingAlt.length + '.' }));
       }
@@ -516,7 +535,8 @@
           'details',
           { class: 'more' },
           h('summary', { text: 'Empty alt (' + im.emptyAltCount + ') – fine for purely decorative images' }),
-          h('ul', { class: 'items' }, im.emptyAlt.map(function (img) { return imageItem(img, 'alt=""'); }))
+          h('div', { class: 'toolbar spaced' }, highlightToggle('img-empty', 'img', im.emptyAlt, 'Highlight empty-alt images')),
+          h('ul', { class: 'items' }, im.emptyAlt.map(function (img) { return imageItem(img, 'alt=""', 'img-empty', im.emptyAlt); }))
         )
       );
     }
@@ -545,7 +565,10 @@
       h('p', { class: 'note', text: 'sponsored: ' + l.sponsored + ' · ugc: ' + l.ugc + ' · same-page (#): ' + l.samepage + ' · mailto/tel/javascript: ' + l.other })
     ]);
 
-    append(panel, sectionTitle('Links without text (' + l.emptyCount + ')'));
+    append(
+      panel,
+      sectionTitle('Links without text (' + l.emptyCount + ')', l.empty.length ? highlightToggle('a-empty', 'a', l.empty, 'Highlight on page') : null)
+    );
     if (l.empty.length) {
       append(
         panel,
@@ -556,7 +579,8 @@
             return h(
               'li',
               { class: 'item' },
-              h('div', { class: 'item-body' }, h('div', { class: 'item-sub', text: e.href, title: e.href }))
+              h('div', { class: 'item-body' }, h('div', { class: 'item-sub', text: e.href, title: e.href })),
+              locateButton('a-empty', 'a', l.empty, e, 'link to ' + e.href)
             );
           })
         )
@@ -652,6 +676,97 @@
     }
     var invalid = sd.count - sd.validCount;
     setBadge('schema', invalid || sd.count, invalid ? 'fail' : 'ok');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Highlighting on the page                                            */
+  /* ------------------------------------------------------------------ */
+
+  function highlightToggle(key, kind, targets, label) {
+    return h('button', {
+      class: 'btn-sm',
+      type: 'button',
+      text: label,
+      'data-highlight': key,
+      'aria-pressed': String(state.highlight === key),
+      onclick: function () {
+        if (state.highlight === key) clearHighlight();
+        else highlight(key, kind, targets);
+      }
+    });
+  }
+
+  function syncToggles() {
+    document.querySelectorAll('[data-highlight]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-highlight') === state.highlight));
+    });
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    var el = $('status');
+    el.className = 'status toast';
+    el.textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      if (el.classList.contains('toast')) setStatus('');
+    }, 2600);
+  }
+
+  function highlight(key, kind, targets, focusIndex) {
+    var tabId = state.tab && state.tab.id;
+    if (tabId == null) return Promise.resolve();
+    var lib = globalThis.SeoInspector;
+    var ready = state.cssInserted
+      ? Promise.resolve()
+      : chrome.scripting.insertCSS({ target: { tabId: tabId }, css: lib.HIGHLIGHT_CSS }).then(function () {
+          state.cssInserted = true;
+        });
+    var slim = targets.map(function (t) {
+      return { index: t.index, src: t.src, href: t.href };
+    });
+    return ready
+      .then(function () {
+        return chrome.scripting.executeScript({
+          target: { tabId: tabId },
+          func: lib.seoInspectorMark,
+          args: [kind, slim, focusIndex == null ? -1 : focusIndex]
+        });
+      })
+      .then(function (results) {
+        var r = (results && results[0] && results[0].result) || { marked: 0, missing: 0, invisible: 0 };
+        state.highlight = key;
+        syncToggles();
+        var what = kind === 'img' ? 'image' : 'link';
+        var msg = r.marked ? 'Highlighted ' + plural(r.marked, what) : 'Nothing to highlight';
+        if (r.invisible) msg += ' (' + r.invisible + ' not visible)';
+        if (r.missing) msg += ', ' + r.missing + ' no longer on the page';
+        toast(msg);
+      })
+      .catch(function (err) {
+        setStatus(friendlyError(err, state.tab && state.tab.url), 'error');
+      });
+  }
+
+  function clearHighlight() {
+    var tabId = state.tab && state.tab.id;
+    var lib = globalThis.SeoInspector;
+    state.highlight = null;
+    syncToggles();
+    if (tabId == null) return Promise.resolve();
+    return chrome.scripting
+      .executeScript({ target: { tabId: tabId }, func: lib.seoInspectorMark, args: ['clear', []] })
+      .then(function () {
+        if (!state.cssInserted) return null;
+        state.cssInserted = false;
+        return chrome.scripting.removeCSS({ target: { tabId: tabId }, css: lib.HIGHLIGHT_CSS });
+      })
+      .then(function () {
+        toast('Highlights cleared');
+      })
+      .catch(function () {
+        /* the tab navigated away; there is nothing left to clear */
+      });
   }
 
   /* ------------------------------------------------------------------ */
