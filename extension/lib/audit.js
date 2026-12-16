@@ -468,6 +468,173 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Open Graph and Twitter cards                                        */
+  /* ------------------------------------------------------------------ */
+
+  // og:title, og:type, og:image and og:url are required by the Open Graph
+  // protocol; the rest improve how shared links look.
+  var OG_REQUIRED = ['og:title', 'og:type', 'og:image', 'og:url'];
+  var OG_RECOMMENDED = ['og:description', 'og:site_name', 'og:image:alt'];
+  // X/Twitter falls back to the matching og: tag when these are absent.
+  var TWITTER_FALLBACKS = {
+    'twitter:title': 'og:title',
+    'twitter:description': 'og:description',
+    'twitter:image': 'og:image'
+  };
+
+  function collectTags(doc, prefix) {
+    var tags = [];
+    toArray(doc.querySelectorAll('meta[property], meta[name]')).forEach(function (m) {
+      var key = clean(m.getAttribute('property') || m.getAttribute('name')).toLowerCase();
+      if (key.indexOf(prefix) !== 0) return;
+      tags.push({ key: key, value: clean(m.getAttribute('content')) });
+    });
+    return tags;
+  }
+
+  function firstValue(tags, key) {
+    for (var i = 0; i < tags.length; i++) if (tags[i].key === key && tags[i].value) return tags[i].value;
+    return '';
+  }
+
+  function auditSocial(doc) {
+    var og = collectTags(doc, 'og:');
+    var twitter = collectTags(doc, 'twitter:');
+    var issues = [];
+
+    OG_REQUIRED.forEach(function (key) {
+      if (!firstValue(og, key)) issues.push({ key: key, level: 'warn', message: 'Missing ' + key + ' (required)' });
+    });
+    OG_RECOMMENDED.forEach(function (key) {
+      if (!firstValue(og, key)) issues.push({ key: key, level: 'info', message: 'Missing ' + key + ' (recommended)' });
+    });
+    ['og:image', 'og:url'].forEach(function (key) {
+      var v = firstValue(og, key);
+      if (v && !/^https?:\/\//i.test(v)) {
+        issues.push({ key: key, level: 'warn', message: key + ' should be an absolute URL' });
+      }
+    });
+
+    if (!firstValue(twitter, 'twitter:card')) {
+      issues.push({ key: 'twitter:card', level: 'warn', message: 'Missing twitter:card' });
+    }
+    Object.keys(TWITTER_FALLBACKS).forEach(function (key) {
+      if (firstValue(twitter, key)) return;
+      var fallback = TWITTER_FALLBACKS[key];
+      if (firstValue(og, fallback)) {
+        issues.push({ key: key, level: 'info', message: 'No ' + key + '; ' + fallback + ' will be used' });
+      } else {
+        issues.push({ key: key, level: 'warn', message: 'Missing ' + key + ' and no ' + fallback + ' fallback' });
+      }
+    });
+
+    return {
+      og: og,
+      twitter: twitter,
+      issues: issues,
+      ogComplete: OG_REQUIRED.every(function (key) {
+        return Boolean(firstValue(og, key));
+      }),
+      twitterCard: firstValue(twitter, 'twitter:card')
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Structured data                                                     */
+  /* ------------------------------------------------------------------ */
+
+  function collectTypes(node, out, depth) {
+    if (!node || typeof node !== 'object' || depth > 3) return;
+    if (Array.isArray(node)) {
+      node.forEach(function (n) {
+        collectTypes(n, out, depth);
+      });
+      return;
+    }
+    var t = node['@type'];
+    (Array.isArray(t) ? t : t ? [t] : []).forEach(function (v) {
+      if (typeof v === 'string' && out.indexOf(v) === -1) out.push(v);
+    });
+    if (Array.isArray(node['@graph'])) collectTypes(node['@graph'], out, depth + 1);
+  }
+
+  function contextOf(data) {
+    var first = Array.isArray(data) ? data[0] : data;
+    if (!first || typeof first !== 'object') return '';
+    var ctx = first['@context'];
+    if (typeof ctx === 'string') return ctx;
+    if (ctx && typeof ctx === 'object' && typeof ctx['@vocab'] === 'string') return ctx['@vocab'];
+    return ctx ? 'object' : '';
+  }
+
+  function stripWrappers(text) {
+    return text
+      .trim()
+      .replace(/^<!--/, '')
+      .replace(/-->$/, '')
+      .replace(/^\s*\/\/\s*<!\[CDATA\[/, '')
+      .replace(/\/\/\s*\]\]>\s*$/, '')
+      .trim();
+  }
+
+  function auditStructuredData(doc) {
+    var blocks = toArray(doc.querySelectorAll('script[type]'))
+      .filter(function (s) {
+        return clean(s.getAttribute('type')).toLowerCase() === 'application/ld+json';
+      })
+      .map(function (s, index) {
+        var raw = stripWrappers(s.textContent || '');
+        var block = { index: index, valid: false, types: [], context: '', size: raw.length, error: '' };
+        if (!raw) {
+          block.error = 'Empty script block';
+          return block;
+        }
+        try {
+          var data = JSON.parse(raw);
+          block.valid = true;
+          collectTypes(data, block.types, 0);
+          block.context = contextOf(data);
+          block.preview = truncate(JSON.stringify(data, null, 2), 4000);
+          if (!block.types.length) block.warning = 'No @type found';
+          else if (!/schema\.org/i.test(block.context)) block.warning = 'No schema.org @context';
+        } catch (err) {
+          block.error = String((err && err.message) || err).slice(0, 200);
+          block.preview = truncate(raw, 600);
+        }
+        return block;
+      });
+
+    // Top-level microdata items (nested itemscopes belong to their parent).
+    var microdata = [];
+    toArray(doc.querySelectorAll('[itemscope][itemtype]')).forEach(function (el) {
+      if (el.parentElement && el.parentElement.closest('[itemscope]')) return;
+      clean(el.getAttribute('itemtype'))
+        .split(' ')
+        .forEach(function (t) {
+          var name = t.replace(/^https?:\/\/schema\.org\//i, '');
+          if (name && microdata.indexOf(name) === -1) microdata.push(name);
+        });
+    });
+
+    var types = [];
+    blocks.forEach(function (b) {
+      b.types.forEach(function (t) {
+        if (types.indexOf(t) === -1) types.push(t);
+      });
+    });
+
+    return {
+      count: blocks.length,
+      validCount: blocks.filter(function (b) {
+        return b.valid;
+      }).length,
+      blocks: blocks,
+      types: types,
+      microdata: microdata
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Entry point                                                         */
   /* ------------------------------------------------------------------ */
 
@@ -479,7 +646,9 @@
       meta: auditMeta(doc, url),
       headings: auditHeadings(doc),
       images: auditImages(doc),
-      links: auditLinks(doc, url)
+      links: auditLinks(doc, url),
+      social: auditSocial(doc),
+      structuredData: auditStructuredData(doc)
     };
   }
 
@@ -491,6 +660,8 @@
     accessibleText: accessibleText,
     auditImages: auditImages,
     auditLinks: auditLinks,
+    auditSocial: auditSocial,
+    auditStructuredData: auditStructuredData,
     estimateTitlePixels: estimateTitlePixels
   };
 
