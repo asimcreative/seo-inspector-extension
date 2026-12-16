@@ -243,6 +243,94 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Headings                                                            */
+  /* ------------------------------------------------------------------ */
+
+  /** Text a screen reader or crawler would use for an element. */
+  function accessibleText(el) {
+    var label = clean(el.getAttribute('aria-label'));
+    if (label) return label;
+    var text = clean(el.textContent);
+    if (text) return text;
+    var alts = toArray(el.querySelectorAll('img[alt]'))
+      .map(function (img) {
+        return clean(img.getAttribute('alt'));
+      })
+      .filter(Boolean);
+    if (alts.length) return alts.join(' ');
+    var svgTitle = el.querySelector('svg title');
+    if (svgTitle && clean(svgTitle.textContent)) return clean(svgTitle.textContent);
+    return clean(el.getAttribute('title'));
+  }
+
+  function auditHeadings(doc) {
+    var items = toArray(doc.querySelectorAll('h1, h2, h3, h4, h5, h6')).map(function (el, index) {
+      var text = accessibleText(el);
+      return { index: index, level: Number(el.tagName.charAt(1)), text: truncate(text, 160), empty: !text };
+    });
+
+    var counts = { h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0 };
+    var skipped = [];
+    items.forEach(function (item, i) {
+      counts['h' + item.level] += 1;
+      var prev = i > 0 ? items[i - 1].level : 0;
+      // A jump of more than one level deeper (h2 -> h4) skips a level.
+      // The first heading is judged against the "no H1" rule instead.
+      if (i > 0 && item.level > prev + 1) {
+        item.skippedFrom = prev;
+        skipped.push({ index: item.index, from: prev, to: item.level });
+      }
+    });
+
+    var roots = [];
+    var stack = [];
+    items.forEach(function (item) {
+      var node = { index: item.index, level: item.level, text: item.text, children: [] };
+      if (item.empty) node.empty = true;
+      if (item.skippedFrom) node.skippedFrom = item.skippedFrom;
+      while (stack.length && stack[stack.length - 1].level >= item.level) stack.pop();
+      if (stack.length) stack[stack.length - 1].children.push(node);
+      else roots.push(node);
+      stack.push(node);
+    });
+
+    var warnings = [];
+    if (counts.h1 === 0) warnings.push({ type: 'no-h1', message: 'No H1 heading on the page' });
+    if (counts.h1 > 1) warnings.push({ type: 'multiple-h1', message: counts.h1 + ' H1 headings (one is recommended)' });
+    if (items.length && counts.h1 > 0 && items[0].level !== 1) {
+      warnings.push({ type: 'h1-not-first', message: 'The first heading is an H' + items[0].level + ', not the H1' });
+    }
+    skipped.forEach(function (s) {
+      warnings.push({
+        type: 'skipped-level',
+        index: s.index,
+        message: 'H' + s.from + ' is followed by H' + s.to + ' (skips H' + (s.from + 1) + ')'
+      });
+    });
+    var empty = items.filter(function (item) {
+      return item.empty;
+    });
+    if (empty.length) {
+      warnings.push({ type: 'empty', message: empty.length + ' empty heading' + (empty.length > 1 ? 's' : '') });
+    }
+
+    return {
+      total: items.length,
+      counts: counts,
+      h1: items
+        .filter(function (item) {
+          return item.level === 1;
+        })
+        .map(function (item) {
+          return item.text;
+        }),
+      items: items,
+      tree: roots,
+      warnings: warnings
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Entry point                                                         */
   /* ------------------------------------------------------------------ */
 
@@ -251,7 +339,8 @@
     var url = opts.url || doc.URL;
     return {
       url: url,
-      meta: auditMeta(doc, url)
+      meta: auditMeta(doc, url),
+      headings: auditHeadings(doc)
     };
   }
 
@@ -259,6 +348,8 @@
     LIMITS: LIMITS,
     audit: audit,
     auditMeta: auditMeta,
+    auditHeadings: auditHeadings,
+    accessibleText: accessibleText,
     estimateTitlePixels: estimateTitlePixels
   };
 
