@@ -158,14 +158,21 @@
     if (/No tab with id|No frame with id|Frame with ID 0 was removed/i.test(msg)) {
       return 'That tab is no longer available. Open the page again and click the toolbar icon.';
     }
-    if (/Cannot access contents of|permission|activeTab/i.test(msg)) {
-      return 'Access to this tab has expired (it navigated or reloaded). Click the SEO Inspector toolbar icon on the page to audit it again.';
+    if (/Cannot access contents of|must request permission|activeTab/i.test(msg)) {
+      if (url && /^https?:/i.test(url)) {
+        return 'Access to this tab has expired (it navigated or reloaded). Click the SEO Inspector toolbar icon on the page to audit it again.';
+      }
+      // Without access the tab URL is hidden, so this may be a browser page.
+      return 'This tab cannot be inspected. Browser pages (chrome://, edge://) and extension stores are off limits to extensions; on a normal web page, click the SEO Inspector toolbar icon again.';
     }
     return 'Could not audit this page: ' + msg;
   }
 
   function getTab() {
-    if (popoutTabId != null) return chrome.tabs.get(popoutTabId);
+    if (popoutTabId != null) {
+      if (!Number.isInteger(popoutTabId) || popoutTabId < 0) return Promise.reject(new Error('No tab with id ' + params.get('tabId')));
+      return chrome.tabs.get(popoutTabId);
+    }
     return chrome.tabs.query({ active: true, currentWindow: true }).then(function (list) {
       return list[0];
     });
@@ -197,7 +204,8 @@
     $('export-json').disabled = true;
     setStatus('Auditing this page…', 'busy');
 
-    return getTab()
+    return Promise.resolve()
+      .then(getTab)
       .then(function (tab) {
         if (!tab) throw new Error('No active tab.');
         state.tab = tab;
@@ -396,7 +404,7 @@
   function renderHeadings(hd) {
     var panel = $('panel-headings');
     panel.textContent = '';
-    var counts = h('div', { class: 'stats' });
+    var counts = h('div', { class: 'stats six' });
     ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].forEach(function (k) {
       var bad = k === 'h1' && hd.counts.h1 !== 1;
       counts.appendChild(
@@ -509,7 +517,27 @@
         stat(im.lazyNative + im.lazyScript, 'Lazy-loaded'),
         stat(im.noDimensions, 'No width/height')
       ),
-      h('p', { class: 'note', text: 'Lazy-loaded: ' + im.lazyNative + ' native (loading="lazy"), ' + im.lazyScript + ' via a script (data-src). Images without width and height can cause layout shift.' })
+      h('p', { class: 'note', text: 'Lazy-loaded: ' + im.lazyNative + ' native (loading="lazy"), ' + im.lazyScript + ' via a script (data-src). Images without width and height can cause layout shift.' }),
+      h(
+        'label',
+        { class: 'check-label' },
+        h('input', {
+          type: 'checkbox',
+          id: 'thumbs',
+          checked: showThumbnails(),
+          onchange: function (e) {
+            try {
+              localStorage.setItem(THUMBS_KEY, e.target.checked ? 'on' : 'off');
+            } catch (err) {
+              /* ignore */
+            }
+            renderImages(im);
+            var box = $('thumbs');
+            if (box) box.focus();
+          }
+        }),
+        'Show thumbnails (loaded from the image URLs the page already uses)'
+      )
     ]);
 
     append(
@@ -770,6 +798,67 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Copy and export                                                     */
+  /* ------------------------------------------------------------------ */
+
+  function stamp(d) {
+    var p = function (n) {
+      return String(n).padStart(2, '0');
+    };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        return legacyCopy(text);
+      });
+    }
+    return legacyCopy(text);
+  }
+
+  function legacyCopy(text) {
+    var area = h('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px;top:0' });
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    var ok = document.execCommand('copy');
+    area.remove();
+    return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+  }
+
+  function copyMarkdown() {
+    if (!state.report) return;
+    var text = globalThis.SeoInspector.toMarkdown(state.report, { generatedAt: stamp(state.generatedAt) });
+    copyText(text).then(
+      function () {
+        toast('Markdown report copied');
+      },
+      function () {
+        toast('Could not copy to the clipboard');
+      }
+    );
+  }
+
+  function exportJson() {
+    if (!state.report) return;
+    var lib = globalThis.SeoInspector;
+    var text = lib.toJSON(state.report, {
+      version: chrome.runtime.getManifest().version,
+      generatedAt: state.generatedAt.toISOString()
+    });
+    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    var a = h('a', { href: url, download: lib.fileName(state.report.url, 'json', state.generatedAt) });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 10000);
+    toast('JSON report saved');
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Wiring                                                              */
   /* ------------------------------------------------------------------ */
 
@@ -782,6 +871,8 @@
     initTheme();
     initTabs();
     $('rescan').addEventListener('click', scan);
+    $('copy-md').addEventListener('click', copyMarkdown);
+    $('export-json').addEventListener('click', exportJson);
     $('popout').addEventListener('click', function () {
       if (!state.tab) return;
       chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html?tabId=' + state.tab.id) });
