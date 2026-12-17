@@ -1,11 +1,16 @@
-# SEO Inspector
+# SEO Inspector: free on-page SEO checker extension for Chrome
 
-A one-click on-page SEO audit of the tab you are looking at: titles, meta tags, headings, image alt text, links, Open Graph, Twitter cards and JSON-LD, with nothing sent anywhere.
+SEO Inspector is a free, open-source Chrome extension for developers, agencies and content editors that runs a one-click on-page SEO audit of the tab you are looking at: titles, meta tags, headings, image alt text, links, Open Graph, Twitter cards and JSON-LD, with nothing sent anywhere. Built by [Muhammad Asim Saleem](https://www.asimsaleem.dev).
 
-[![CI](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Manifest V3](https://img.shields.io/badge/manifest-v3-00a67d.svg)](extension/manifest.json)
-[![Permissions: activeTab + scripting](https://img.shields.io/badge/permissions-activeTab%20%2B%20scripting-00dca0.svg)](#permissions)
+**Install:** `git clone https://github.com/asimcreative/seo-inspector-extension.git`, then load the `extension` folder unpacked ([steps below](#install)). It is not on the Chrome Web Store yet.
+
+[![CI](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Manifest V3](https://img.shields.io/badge/manifest-v3-00a67d.svg)](extension/manifest.json) [![Permissions: activeTab + scripting](https://img.shields.io/badge/permissions-activeTab%20%2B%20scripting-00dca0.svg)](#permissions)
+
+| Overview checklist | Headings tab |
+| --- | --- |
+| ![SEO Inspector popup showing checks passed 9 of 16 with pass, warn and fail results for title, meta description, canonical and robots](docs/popup-overview.png) | ![SEO Inspector headings tab with H1 to H6 counts, a skipped-level warning and the heading outline](docs/popup-headings.png) |
+
+The screenshots show the real popup after auditing the test page used by the smoke test, which has deliberate mistakes.
 
 SEO Inspector is a Chrome extension (it also works in Edge and Brave) for developers, agencies, content editors and store owners who want a quick, honest check of a page before or after it goes live. Click the toolbar button and you get a checklist of what is right and what needs fixing, the heading outline, every image without alt text (and where it is on the page), link counts, social sharing tags and structured data.
 
@@ -23,6 +28,7 @@ SEO Inspector is a Chrome extension (it also works in Edge and Brave) for develo
 - [Privacy](#privacy)
 - [How it works](#how-it-works)
 - [Limitations](#limitations)
+- [FAQ](#faq)
 - [Development](#development)
 - [Packaging](#packaging)
 - [Roadmap](#roadmap)
@@ -125,6 +131,32 @@ The source is in [`extension/lib/audit.js`](extension/lib/audit.js), [`extension
 - **Pixel width is an estimate.** It uses Arial character widths at 20px; real truncation depends on the device and the search engine.
 - **Single frame.** Only the top-level page is audited, not iframes.
 - **Some pages are off limits.** Browser pages (`chrome://`, `edge://`), extension stores and the built-in PDF viewer cannot be inspected by any extension.
+
+## FAQ
+
+### How do I check a page's meta tags, headings and alt text?
+
+Open the page, click the SEO Inspector toolbar button, and the popup shows a checklist of passes, warnings and failures, the heading outline, images missing alt text, link counts, social tags and JSON-LD. **Copy Markdown** copies the whole report.
+
+### What data does the extension read, and does it send anything?
+
+It reads the current tab's DOM (meta tags, headings, images, links and structured data), only when you click the toolbar button. It makes no network requests of its own, has no analytics, and stores nothing except your theme and thumbnail preferences.
+
+### How do I install it from GitHub?
+
+It is not on the Chrome Web Store yet. Clone or download this repository, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder. Full steps are in [Install](#install).
+
+### Is there a keyboard shortcut?
+
+No shortcut is set by default. You can assign one to open the popup at `chrome://extensions/shortcuts` (Edge: `edge://extensions/shortcuts`). Inside the popup, the tabs work with the arrow keys, Home and End.
+
+### Which browsers are supported?
+
+Google Chrome, Microsoft Edge, Brave and other Chromium browsers, version 102 or newer (Manifest V3). Firefox and Safari are not supported.
+
+### Does it give an SEO score?
+
+No. It shows "checks passed X/Y" and the reason for every result instead of a made-up score. It is an on-page check only, with no crawling, keyword or backlink data.
 
 ## Development
 
