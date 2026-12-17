@@ -2,10 +2,7 @@
 
 A one-click on-page SEO audit of the tab you are looking at: titles, meta tags, headings, image alt text, links, Open Graph, Twitter cards and JSON-LD, with nothing sent anywhere.
 
-[![CI](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Manifest V3](https://img.shields.io/badge/manifest-v3-00a67d.svg)](extension/manifest.json)
-[![Permissions: activeTab + scripting](https://img.shields.io/badge/permissions-activeTab%20%2B%20scripting-00dca0.svg)](#permissions)
+[![CI](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/seo-inspector-extension/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Manifest V3](https://img.shields.io/badge/manifest-v3-00a67d.svg)](extension/manifest.json) [![Permissions: activeTab + scripting](https://img.shields.io/badge/permissions-activeTab%20%2B%20scripting-00dca0.svg)](#permissions)
 
 SEO Inspector is a Chrome extension (it also works in Edge and Brave) for developers, agencies, content editors and store owners who want a quick, honest check of a page before or after it goes live. Click the toolbar button and you get a checklist of what is right and what needs fixing, the heading outline, every image without alt text (and where it is on the page), link counts, social sharing tags and structured data.
 
