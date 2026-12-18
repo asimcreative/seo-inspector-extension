@@ -60,6 +60,18 @@ test('links without accessible text are listed', () => {
   ]);
 });
 
+test('aria-labelledby names a link, even with several ids', () => {
+  const { links } = run(page({
+    body: [
+      '<span id="cart-label">Cart</span><span id="cart-count" aria-label="3 items">3</span>',
+      '<a href="/cart" aria-labelledby="cart-label cart-count"><svg><path d="M0 0"/></svg></a>',
+      '<a href="/gone" aria-labelledby="missing-id"><svg><path d="M0 0"/></svg></a>'
+    ].join('')
+  }));
+  assert.equal(links.emptyCount, 1, 'a label pointing at a missing id does not count');
+  assert.deepEqual(links.empty, [{ index: 1, href: 'https://example.com/gone' }]);
+});
+
 test('page without links', () => {
   const { links } = run(page({ body: '<p>none</p>' }));
   assert.equal(links.total, 0);
