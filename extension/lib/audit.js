@@ -255,6 +255,20 @@
 
   /** Text a screen reader or crawler would use for an element. */
   function accessibleText(el) {
+    // aria-labelledby wins over everything else; it lists one or more ids.
+    var ids = clean(el.getAttribute('aria-labelledby'));
+    if (ids && el.ownerDocument) {
+      var labelled = clean(
+        ids
+          .split(' ')
+          .map(function (id) {
+            var ref = el.ownerDocument.getElementById(id);
+            return ref ? clean(ref.getAttribute('aria-label')) || clean(ref.textContent) : '';
+          })
+          .join(' ')
+      );
+      if (labelled) return labelled;
+    }
     var label = clean(el.getAttribute('aria-label'));
     if (label) return label;
     var text = clean(el.textContent);
