@@ -54,6 +54,25 @@ test('warnings for missing @type and non-schema.org context', () => {
   assert.equal(structuredData.blocks[1].warning, 'No schema.org @context');
 });
 
+test('a list of contexts that includes schema.org gives no warning', () => {
+  const { structuredData } = run(page({
+    head:
+      ld('{"@context":["https://schema.org",{"@language":"en"}],"@type":"Article"}') +
+      ld('{"@context":["https://www.w3.org/ns/activitystreams",{"@vocab":"https://schema.org/"}],"@type":"Person"}') +
+      ld('{"@context":["https://www.w3.org/ns/activitystreams"],"@type":"Note"}') +
+      ld('{"@context":[],"@type":"Thing"}')
+  }));
+  assert.deepEqual(structuredData.blocks.map((b) => b.context), [
+    'https://schema.org',
+    'https://www.w3.org/ns/activitystreams, https://schema.org/',
+    'https://www.w3.org/ns/activitystreams',
+    'object'
+  ]);
+  assert.deepEqual(structuredData.blocks.map((b) => b.warning), [
+    undefined, undefined, 'No schema.org @context', 'No schema.org @context'
+  ]);
+});
+
 test('ignores other script types and lists top-level microdata', () => {
   const { structuredData } = run(page({
     head: '<script type="application/json">{"a":1}</script><script>var x = 1;</script>',
