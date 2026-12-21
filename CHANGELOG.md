@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - Links and headings named with `aria-labelledby` are no longer reported as having no accessible text.
+- Links and headings whose only content is a labelled icon, such as `<a href="..."><svg role="img" aria-label="Facebook"></svg></a>`, are no longer reported as having no accessible text. Labels inside `aria-hidden="true"` are still ignored, as screen readers do.
 
 ## 1.0.0 - 2026-12-16
 

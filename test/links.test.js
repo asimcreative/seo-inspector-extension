@@ -72,6 +72,21 @@ test('aria-labelledby names a link, even with several ids', () => {
   assert.deepEqual(links.empty, [{ index: 1, href: 'https://example.com/gone' }]);
 });
 
+test('a name on the icon inside a link counts as link text', () => {
+  const { links } = run(page({
+    body: [
+      '<a href="https://facebook.com/acme"><svg role="img" aria-label="Facebook"><path d="M0 0"/></svg></a>',
+      '<a href="/cart"><i class="icon-cart" aria-label="Cart"></i></a>',
+      '<a href="/hidden"><svg aria-hidden="true" aria-label="Hidden"><path d="M0 0"/></svg></a>',
+      '<a href="/blank"><svg role="img" aria-label=" "><path d="M0 0"/></svg></a>'
+    ].join('')
+  }));
+  assert.deepEqual(links.empty, [
+    { index: 2, href: 'https://example.com/hidden' },
+    { index: 3, href: 'https://example.com/blank' }
+  ]);
+});
+
 test('page without links', () => {
   const { links } = run(page({ body: '<p>none</p>' }));
   assert.equal(links.total, 0);
