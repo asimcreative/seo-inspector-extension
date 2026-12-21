@@ -48,7 +48,7 @@ SEO Inspector is a Chrome extension (it also works in Edge and Brave) for develo
 | hreflang | `<link rel="alternate" hreflang>` | Listed for reference |
 | Headings | H1 to H6 in document order, as a tree | No H1, several H1s, H1 not the first heading, skipped levels (H2 followed by H4), empty headings |
 | Images | Every `<img>` | Missing `alt` attribute (fail). Empty `alt=""` is listed separately, because it is correct for decorative images. Also counts native and script lazy loading and images without width/height |
-| Links | Every `<a href>` | Links with no text a crawler or screen reader can use (no text, no `aria-label`, no image alt, no `title`). Counts internal, external, same-page, mailto/tel, `nofollow`, `sponsored` and `ugc` links, and lists the top external domains |
+| Links | Every `<a href>` | Links with no text a crawler or screen reader can use (no text, no `aria-label` on the link or on an icon inside it, no image alt, no `title`). Counts internal, external, same-page, mailto/tel, `nofollow`, `sponsored` and `ugc` links, and lists the top external domains |
 | Open Graph | `og:*` tags | Missing `og:title`, `og:type`, `og:image` or `og:url` (required by the protocol). Missing `og:description`, `og:site_name` or `og:image:alt` is shown as a recommendation. Relative `og:image` / `og:url` |
 | Twitter / X | `twitter:*` tags | Missing `twitter:card`. Missing title, description or image is only info when the matching `og:` tag exists, because X falls back to it |
 | Structured data | `<script type="application/ld+json">` blocks, top-level microdata | Blocks that fail to parse (the parser's error is shown), blocks without `@type` or without a schema.org `@context`. `@graph` arrays are read. Having no JSON-LD is info, not a failure |

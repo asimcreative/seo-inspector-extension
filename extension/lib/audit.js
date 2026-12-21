@@ -273,9 +273,13 @@
     if (label) return label;
     var text = clean(el.textContent);
     if (text) return text;
-    var alts = toArray(el.querySelectorAll('img[alt]'))
-      .map(function (img) {
-        return clean(img.getAttribute('alt'));
+    // No text: use the names of the images and icons inside. Icon links often
+    // carry the name on the icon, as in <a><svg aria-label="Facebook"></a>.
+    var alts = toArray(el.querySelectorAll('img[alt], [aria-label]'))
+      .map(function (part) {
+        var hidden = part.closest('[aria-hidden="true"]');
+        var name = hidden ? '' : clean(part.getAttribute('aria-label'));
+        return name || clean(part.getAttribute('alt'));
       })
       .filter(Boolean);
     if (alts.length) return alts.join(' ');
