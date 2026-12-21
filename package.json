@@ -1,6 +1,6 @@
 {
   "name": "seo-inspector-extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Chrome extension that runs a one-click on-page SEO audit of the current tab: meta tags, headings, images, links, social tags and structured data.",
   "keywords": [
