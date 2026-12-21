@@ -587,9 +587,14 @@
     var first = Array.isArray(data) ? data[0] : data;
     if (!first || typeof first !== 'object') return '';
     var ctx = first['@context'];
-    if (typeof ctx === 'string') return ctx;
-    if (ctx && typeof ctx === 'object' && typeof ctx['@vocab'] === 'string') return ctx['@vocab'];
-    return ctx ? 'object' : '';
+    // JSON-LD also allows a list: ["https://schema.org", { "@language": "en" }].
+    var names = (Array.isArray(ctx) ? ctx : [ctx])
+      .map(function (part) {
+        if (typeof part === 'string') return part;
+        return part && typeof part === 'object' && typeof part['@vocab'] === 'string' ? part['@vocab'] : '';
+      })
+      .filter(Boolean);
+    return names.join(', ') || (ctx ? 'object' : '');
   }
 
   function stripWrappers(text) {
